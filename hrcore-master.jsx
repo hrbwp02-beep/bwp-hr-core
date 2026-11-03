@@ -328,7 +328,7 @@ function HRCDeptForm({ dept, onClose }) {
             {(HRC.employees || []).filter((e) => HRC.isActive(e)).map((e) => <option key={e.id} value={e.id}>{e._fullName}</option>)}
           </select>
           <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
-            มีผลต่อสิทธิ์การมองเห็นข้อมูล — ผู้จัดการจะถูกมองเห็นโดยทุกคนเพื่อให้ผังองค์กรใช้งานได้
+            ใช้ในผังองค์กรและสายอนุมัติประเมิน · บัญชีหน่วยงานเห็นเฉพาะพนักงานในหน่วยงานตนเอง (ผู้จัดการที่สังกัดหน่วยงานอื่นจะไม่ปรากฏในผังของบัญชีนั้น)
           </div></div>
         <div className="field"><label>หัวหน้าหน่วยงาน</label>
           <select className="select" value={f.supervisor_id} onChange={(e) => set("supervisor_id", e.target.value)}>
