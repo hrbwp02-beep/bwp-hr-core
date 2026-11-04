@@ -159,6 +159,7 @@ function HRCoreApp() {
           </button>
         </header>
         <main className="content">{renderContent()}</main>
+        <footer className="bwp-foot">Powered by BWP HR Connect © 2569 บริษัท เบสท์เวิลด์ อินเตอร์พลาส จำกัด</footer>
       </div>
       <ToastHost />
     </div>
