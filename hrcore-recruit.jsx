@@ -38,7 +38,8 @@ function HRCRecruitIntake({ nav }) {
 
       <div style={{ background: "var(--accent-soft)", color: "var(--accent-700)", borderRadius: 12, padding: "12px 16px", fontSize: 13, lineHeight: 1.75 }}>
         ข้อมูลผู้สมัครดึงสดจากระบบสรรหา (คนละฐานข้อมูล) ผ่านช่องทางที่ตรวจสิทธิ์ฝั่งเซิร์ฟเวอร์ ·
-        เมื่อกดบรรจุ ระบบจะ <b>ตรวจซ้ำ → ออกรหัสพนักงาน → สร้างพนักงาน → บันทึกกลับไปที่ใบสมัคร → เขียน Audit</b> ให้อัตโนมัติ
+        เมื่อกดบรรจุ ระบบจะ <b>ตรวจซ้ำ → สร้างพนักงาน → บันทึกกลับไปที่ใบสมัคร → เขียน Audit</b> ให้อัตโนมัติ
+        <br /><b>ต้องออกรหัสพนักงานใน Bplus ก่อน</b> แล้วนำรหัสมากรอกตอนกดบรรจุ — ระบบไม่ออกรหัสให้เอง เพื่อให้รหัสตรงกับ Bplus เสมอ
       </div>
 
       {!canCreate && (
@@ -117,6 +118,7 @@ function HRCRecruitIntake({ nav }) {
 
 /* ---------- กล่องยืนยันการบรรจุ ---------- */
 function HireDialog({ applicant: a, onClose, onDone, nav }) {
+  const [empCode, setEmpCode] = useR1("");   // รหัสพนักงานจาก Bplus — HR ต้องกรอกเอง
   const [deptId, setDeptId] = useR1(a.dept_id || "");
   const [positionId, setPositionId] = useR1("");
   const [supervisorId, setSupervisorId] = useR1("");
@@ -127,12 +129,22 @@ function HireDialog({ applicant: a, onClose, onDone, nav }) {
 
   const positions = (HRC.positions || []).filter((p) => !deptId || p.department_id === deptId);
 
+  // ตรวจรหัสพนักงานในเครื่องก่อน (ฝั่งเซิร์ฟเวอร์ตรวจซ้ำอีกชั้น)
+  const code = (empCode || "").trim();
+  const codeErr = !code ? "ต้องกรอกรหัสพนักงานจาก Bplus ก่อนจึงจะบรรจุได้"
+    : !/^[0-9]{6}$/.test(code) ? "รหัสพนักงานต้องเป็นตัวเลข 6 หลัก (เช่น 180397)"
+    : (() => {
+        const dup = (HRC.employees || []).find((e) => String(e.id) === code || String(e.employee_code || "") === code);
+        return dup ? "รหัส " + code + " ถูกใช้แล้ว: " + (dup._fullName || dup.name) : "";
+      })();
+
   const submit = async () => {
+    if (codeErr) { setResult({ ok: false, error: codeErr }); return; }
     if (!deptId) { setResult({ ok: false, error: "กรุณาเลือกหน่วยงาน" }); return; }
     setBusy(true); setResult(null);
     const { data, error } = await window.sb.functions.invoke("recruit-bridge", {
       body: {
-        action: "hire", candidate_id: a.candidate_id, dept_id: deptId,
+        action: "hire", candidate_id: a.candidate_id, employee_code: code, dept_id: deptId,
         position_id: positionId || null, supervisor_id: supervisorId || null,
         employment_type: etype, set_status_hired: markHired,
       },
@@ -152,7 +164,8 @@ function HireDialog({ applicant: a, onClose, onDone, nav }) {
       footer={<>
         <button className="btn btn-ghost" onClick={onClose} disabled={busy}>ปิด</button>
         {!(result && result.ok) && (
-          <button className="btn btn-pri" onClick={submit} disabled={busy}>
+          <button className="btn btn-pri" onClick={submit} disabled={busy || !!codeErr || !deptId}
+            title={codeErr || (!deptId ? "เลือกหน่วยงานก่อน" : "")}>
             <Icon name="check" size={15} />{busy ? "กำลังบรรจุ…" : "ยืนยันบรรจุ"}
           </button>
         )}
@@ -163,6 +176,20 @@ function HireDialog({ applicant: a, onClose, onDone, nav }) {
           <div className="muted">ตำแหน่ง: {a.position || "—"} · หน่วยงาน(สรรหา): {a.recruit_department || "—"}</div>
           <div className="muted">วันเกิด: {a.birth_date || "—"} · โทร: {a.phone || "—"}</div>
           <div className="muted">เลขบัตร: {a.national_id || "—"} · เริ่มงาน: {a.start_date || "ยังไม่ระบุ (จะใช้วันนี้)"}</div>
+        </div>
+
+        <div className="field"><label>รหัสพนักงาน (จาก Bplus) *</label>
+          <input className="input mono" value={empCode} inputMode="numeric" maxLength={6}
+            placeholder="เช่น 180397"
+            onChange={(e) => setEmpCode(e.target.value.replace(/[^0-9]/g, ""))}
+            style={{ borderColor: code && codeErr ? "var(--red)" : undefined, letterSpacing: 1 }} />
+          {code && codeErr
+            ? <span style={{ fontSize: 11.5, color: "#be123c" }}>{codeErr}</span>
+            : code
+              ? <span style={{ fontSize: 11.5, color: "#15803d" }}>รหัสนี้ใช้ได้</span>
+              : <span className="muted" style={{ fontSize: 11.5 }}>
+                  ต้องออกรหัสใน Bplus ก่อน แล้วนำมากรอกที่นี่ — ระบบจะไม่ออกรหัสให้เอง เพื่อให้รหัสตรงกับ Bplus เสมอ
+                </span>}
         </div>
 
         <div className="field"><label>หน่วยงานใน HR Core *</label>
