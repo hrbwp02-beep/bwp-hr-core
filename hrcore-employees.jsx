@@ -114,7 +114,19 @@ function HRCEmployeeForm({ emp, onClose, onSaved }) {
     () => (HRC.positions || []).filter((p) => !f.dept || p.department_id === f.dept || p.id === f.position_id),
     [f.dept, f.position_id]);
 
+  /* ตรวจรหัสพนักงานที่ HR กรอกเอง (ตอนเพิ่มคนใหม่เท่านั้น)
+     ระบบไม่ออกรหัสให้เองแล้ว — ต้องออกใน Bplus ก่อน เพื่อให้รหัสตรงกับ Bplus เสมอ */
+  const codeErr = useEM1(() => {
+    if (isEdit) return "";
+    const code = (f.employee_code || "").trim();
+    if (!code) return "ต้องกรอกรหัสพนักงานจาก Bplus ก่อนจึงจะบันทึกได้";
+    if (!/^[0-9]{6}$/.test(code)) return "รหัสพนักงานต้องเป็นตัวเลข 6 หลัก (เช่น 180402)";
+    const dup = (HRC.employees || []).find((e) => String(e.id) === code || String(e.employee_code || "") === code);
+    return dup ? "รหัส " + code + " ถูกใช้แล้ว: " + (dup._fullName || dup.name) : "";
+  }, [f.employee_code, isEdit]);
+
   const validate = () => {
+    if (codeErr) return codeErr;
     if (!f.first_name.trim()) return "กรุณากรอกชื่อ";
     if (!f.last_name.trim()) return "กรุณากรอกนามสกุล";
     if (!f.dept) return "กรุณาเลือกหน่วยงาน";
@@ -149,8 +161,8 @@ function HRCEmployeeForm({ emp, onClose, onSaved }) {
       if (isEdit) {
         ({ error } = await window.sb.from("employees").update(row).eq("id", emp.id));
       } else {
-        const { data: code, error: cErr } = await window.sb.rpc("next_employee_code");
-        if (cErr) throw new Error(cErr.message);
+        // ใช้รหัสที่ HR กรอกเองจาก Bplus (ไม่เรียก next_employee_code แล้ว)
+        const code = (f.employee_code || "").trim();
         row.id = code; row.employee_code = code;
         row.status = "pending"; row.source = "manual";
         row.created_by = (HRC.user || {}).email || null;
@@ -171,14 +183,28 @@ function HRCEmployeeForm({ emp, onClose, onSaved }) {
 
   return (
     <HRCDrawer title={isEdit ? "แก้ไขข้อมูลพนักงาน" : "เพิ่มพนักงานใหม่"}
-      sub={isEdit ? emp.employee_code + " · " + emp._fullName : "รหัสพนักงานจะออกให้อัตโนมัติ"}
+      sub={isEdit ? emp.employee_code + " · " + emp._fullName : "ต้องออกรหัสพนักงานใน Bplus ก่อน แล้วนำมากรอก"}
       onClose={onClose} width={560}
       footer={<>
         <button className="btn btn-ghost" onClick={onClose} disabled={busy}>ยกเลิก</button>
-        <button className="btn btn-pri" onClick={save} disabled={busy}><Icon name="check" size={15} />{busy ? "กำลังบันทึก…" : "บันทึก"}</button>
+        <button className="btn btn-pri" onClick={save} disabled={busy || !!codeErr}><Icon name="check" size={15} />{busy ? "กำลังบันทึก…" : "บันทึก"}</button>
       </>}>
       <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
         {err && <div style={{ padding: "10px 13px", borderRadius: 10, background: "var(--red-soft)", color: "#be123c", fontSize: 13 }}>{err}</div>}
+
+        {/* รหัสพนักงาน — เฉพาะตอนเพิ่มคนใหม่ · HR ต้องออกรหัสใน Bplus ก่อนแล้วนำมากรอก */}
+        {!isEdit && (
+          <div style={{ padding: 13, borderRadius: 10, background: "var(--amber-soft, #fff7ed)", border: "1px solid var(--line)" }}>
+            <F label="รหัสพนักงานจาก Bplus" req>
+              <input className="input mono" value={f.employee_code} inputMode="numeric" maxLength={6}
+                placeholder="ตัวเลข 6 หลัก เช่น 180402"
+                onChange={(e) => set("employee_code", e.target.value.replace(/\D/g, "").slice(0, 6))} />
+            </F>
+            <div style={{ marginTop: 7, fontSize: 12, color: codeErr ? "#be123c" : "var(--text-3)", lineHeight: 1.5 }}>
+              {codeErr || "ระบบไม่ออกรหัสให้เองแล้ว — ต้องออกรหัสใน Bplus ก่อน เพื่อให้รหัสตรงกับระบบเงินเดือนเสมอ"}
+            </div>
+          </div>
+        )}
 
         <div className="side-section" style={{ padding: 0, color: "var(--text-3)" }}>ข้อมูลส่วนตัว</div>
         <div className="grid" style={{ gridTemplateColumns: "90px 1fr 1fr", gap: 10 }}>
