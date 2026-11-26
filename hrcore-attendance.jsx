@@ -27,7 +27,10 @@ const ATT_MAP = {
   "OT x2": "ot2_hours",
   "OT x3": "ot3_hours",
   "หมายเหตุ": "note",
+  "ไม่สแกนนิ้ว เข้าหรือออก (ครั้ง)": "no_scan_count",
 };
+// คอลัมน์ที่ไม่บังคับ — ไฟล์รุ่นเก่าไม่มีก็นำเข้าได้ (เพิ่ม 26/11/2569)
+const ATT_OPTIONAL = ["no_scan_count"];
 const ATT_NUMKEYS = Object.values(ATT_MAP).filter((k) => k !== "employee_id" && k !== "note");
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
@@ -101,7 +104,7 @@ function HRCAttendance() {
     const head = raw[0].map((h) => String(h).trim());
     const idx = {};
     head.forEach((h, i) => { if (ATT_MAP[h]) idx[ATT_MAP[h]] = i; });
-    const missing = Object.values(ATT_MAP).filter((k) => !(k in idx));
+    const missing = Object.values(ATT_MAP).filter((k) => !(k in idx) && ATT_OPTIONAL.indexOf(k) < 0);
     if (missing.length) {
       setErr("หัวตารางไม่ตรงกับแบบฟอร์ม — ขาดคอลัมน์: " + missing.slice(0, 5).join(", ") + (missing.length > 5 ? " …" : ""));
       setPreview(null); return;
@@ -142,7 +145,8 @@ function HRCAttendance() {
 
   const cur = (periods || []).find((p) => p.id === sel);
   const sum = (f) => (rows || []).reduce((t, r) => t + Number(r[f] || 0), 0);
-  const round1 = (n) => Math.round(n * 10) / 10;
+  // ใส่ , คั่นหลักพัน (ทศนิยมไม่เกิน 1 ตำแหน่ง)
+  const fmt = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 1 });
 
   const empMap = {};
   (HRC.employees || []).forEach((e) => { empMap[e.id] = e; });
@@ -155,7 +159,8 @@ function HRCAttendance() {
     { key: "absent_days", label: "ขาดงาน", align: "right" },
     { key: "late_count", label: "มาสาย", align: "right", render: (r) => (r.late_count || 0) + " ครั้ง" },
     { key: "total_leave_days", label: "ลารวม", align: "right" },
-    { key: "total_ot_hours", label: "OT (ชม.)", align: "right" },
+    { key: "total_ot_hours", label: "OT (ชม.)", align: "right", render: (r) => fmt(r.total_ot_hours) },
+    { key: "no_scan_count", label: "ไม่สแกนนิ้ว", align: "right", render: (r) => (r.no_scan_count ? fmt(r.no_scan_count) + " ครั้ง" : "—") },
     { key: "note", label: "หมายเหตุ" },
   ];
 
@@ -205,12 +210,13 @@ function HRCAttendance() {
       {rows && rows.length > 0 ? (
         <>
           <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))" }}>
-            <Stat icon="users" label="พนักงานในงวด" value={rows.length} tone="#2563eb" soft="#e8effb" />
-            <Stat icon="clock" label="วันทำงานเฉลี่ย" value={round1(sum("work_days") / rows.length)} tone="#0d9488" soft="#e3f5f2" />
-            <Stat icon="alert" label="ขาดงานรวม (วัน)" value={round1(sum("absent_days"))} tone="#e11d48" soft="#fde8ec" />
-            <Stat icon="clock" label="มาสายรวม (ครั้ง)" value={sum("late_count")} tone="#e08a00" soft="#fdf1dc" />
-            <Stat icon="calendar" label="ลารวม (วัน)" value={round1(sum("total_leave_days"))} tone="#7c3aed" soft="#f0e9fd" />
-            <Stat icon="chart" label="OT รวม (ชม.)" value={round1(sum("total_ot_hours"))} tone="#0891b2" soft="#e3f3f7" />
+            <Stat icon="users" label="พนักงานในงวด" value={fmt(rows.length)} tone="#2563eb" soft="#e8effb" />
+            <Stat icon="clock" label="วันทำงานเฉลี่ย" value={fmt(sum("work_days") / rows.length)} tone="#0d9488" soft="#e3f5f2" />
+            <Stat icon="alert" label="ขาดงานรวม (วัน)" value={fmt(sum("absent_days"))} tone="#e11d48" soft="#fde8ec" />
+            <Stat icon="clock" label="มาสายรวม (ครั้ง)" value={fmt(sum("late_count"))} tone="#e08a00" soft="#fdf1dc" />
+            <Stat icon="calendar" label="ลารวม (วัน)" value={fmt(sum("total_leave_days"))} tone="#7c3aed" soft="#f0e9fd" />
+            <Stat icon="trend" label="OT รวม (ชม.)" value={fmt(sum("total_ot_hours"))} tone="#0891b2" soft="#e3f3f7" />
+            <Stat icon="flag" label="ไม่สแกนนิ้ว (ครั้ง)" value={fmt(sum("no_scan_count"))} tone="#64748b" soft="#eef1f6" />
           </div>
           <div className="card">
             <DataTable rows={rows} columns={cols} rowKey={(r) => r.id}
