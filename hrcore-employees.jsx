@@ -81,16 +81,19 @@ function F({ label, children, req }) {
 /* ================= ฟอร์มเพิ่ม/แก้ไขพนักงาน ================= */
 function HRCEmployeeForm({ emp, onClose, onSaved }) {
   const isEdit = !!emp;
+  // คนที่นำเข้าจาก Bplus บางคนมีแค่ชื่อเต็ม → แยกจากชื่อเต็มมาเติมช่องให้ (14/12/2569)
+  const np = HRC.splitName(emp);
   const [f, setF] = useE1(() => ({
     employee_code: (emp && emp.employee_code) || "",
     // แก้ไข: คงคำนำหน้าเดิมไว้เสมอ · ถ้าไม่มีให้เว้นว่าง ไม่เดาเป็น "นาย" (เคยทำผู้หญิงกลายเป็นนาย)
-    prefix: emp ? (emp.prefix || "") : "",
-    first_name: (emp && emp.first_name) || "",
-    last_name: (emp && emp.last_name) || "",
+    prefix: np.prefix,
+    first_name: np.first,
+    last_name: np.last,
     nickname: (emp && emp.nickname) || "",
     gender: (emp && emp.gender) || "ชาย",
     birth_date: (emp && emp.birth_date) || "",
-    nationality: (emp && emp.nationality) || "ไทย",
+    // แก้ไข: ถ้าเดิมไม่มีสัญชาติให้เว้นว่าง (เดิมเติม "ไทย" ให้เอง → กดบันทึกแล้วพนักงานต่างด้าวกลายเป็นคนไทย)
+    nationality: emp ? (emp.nationality || "") : "ไทย",
     citizen_id: (emp && emp.citizen_id) || "",
     passport_no: (emp && emp.passport_no) || "",
     phone: (emp && emp.phone) || "",

@@ -84,6 +84,22 @@ HRC.load = async () => {
   return HRC;
 };
 
+/* แยกคำนำหน้า/ชื่อ/นามสกุล (14/12/2569)
+   คนที่นำเข้าจาก Bplus บางคนมีแค่ช่อง name (ชื่อเต็ม) ไม่มี prefix/first_name/last_name
+   → ถ้าช่องแยกว่าง ให้แยกจากชื่อเต็มเพื่อแสดงผลและเติมในฟอร์มแก้ไข (ไม่ได้เขียนลงฐานจนกว่าจะกดบันทึก) */
+HRC.splitName = (e) => {
+  if (!e) return { prefix: "", first: "", last: "" };
+  if (e.first_name || e.last_name) return { prefix: e.prefix || "", first: e.first_name || "", last: e.last_name || "" };
+  let s = String(e.name || "").replace(/\s+/g, " ").trim();
+  let prefix = e.prefix || "";
+  // คำนำหน้าไม่มีจุด (นาย/นาง/MR) ต้องมีเว้นวรรคตามหลัง กันตัดชื่อที่ขึ้นต้นด้วยคำเดียวกัน · แบบมีจุดติดชื่อได้
+  const m = s.match(/^(นางสาว|นาง|นาย|MRS|MISS|MS|MR)\s+/i) || s.match(/^(น\.ส\.|ด\.ช\.|ด\.ญ\.|MRS\.|MS\.|MR\.)\s*/i);
+  if (m) { if (!prefix) prefix = /^[a-z]/i.test(m[1]) ? m[1].toUpperCase() : m[1]; s = s.slice(m[0].length).trim(); }
+  const parts = s.split(" ");
+  const last = parts.length > 1 ? parts.pop() : "";
+  return { prefix, first: parts.join(" "), last };
+};
+
 HRC.deptName = (id) => (HRC.deptMap && HRC.deptMap[id] ? HRC.deptMap[id].name : (id || "—"));
 HRC.posName = (id) => (HRC.posMap && HRC.posMap[id] ? HRC.posMap[id].position_name : "—");
 HRC.etypeName = (id) => (HRC.etypeMap && HRC.etypeMap[id] ? HRC.etypeMap[id].name : "—");

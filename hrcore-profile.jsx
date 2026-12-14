@@ -344,9 +344,9 @@ function HRCEmployeeProfile({ employeeId, nav }) {
             <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 22 }}>
               <div>
                 <div className="side-section" style={{ padding: "0 0 6px", color: "var(--text-3)" }}>ข้อมูลทั่วไป</div>
-                <Row label="คำนำหน้า" value={e.prefix} />
-                <Row label="ชื่อ" value={e.first_name} />
-                <Row label="นามสกุล" value={e.last_name} />
+                <Row label="คำนำหน้า" value={HRC.splitName(e).prefix} />
+                <Row label="ชื่อ" value={HRC.splitName(e).first} />
+                <Row label="นามสกุล" value={HRC.splitName(e).last} />
                 <Row label="ชื่อเล่น" value={e.nickname} />
                 <Row label="เพศ" value={e.gender} />
                 <Row label="วันเกิด" value={HRC.fmtDate(e.birth_date)} />
