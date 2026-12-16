@@ -528,6 +528,136 @@ function HRCEtypeForm({ et, onClose }) {
   );
 }
 
+/* ===== ผังโครงสร้างองค์กรตามตำแหน่ง — คัดลอกจากระบบประเมิน (screens-people.jsx HROrgStructure) 16/12/2569 HR สั่งให้ผังสองระบบตรงกัน =====
+   ถ้าแก้ผังหรือรายการตำแหน่งว่าง (ORG_SLOTS) ในระบบประเมิน ต้องแก้ที่นี่ด้วย */
+// ตำแหน่งตามโครงสร้างที่มีอัตรา ≥ 1 — จากไฟล์ "ORG BWP ผังองค์กรตาม JD Rev.01 09-11-2569 v5.xlsm" ชีต โครงสร้างตาม JD (HR แก้ล่าสุด 11/11/2569)
+// [หน่วยงาน, ตำแหน่ง, ระดับในไฟล์ 2=ผจก. 4=หัวหน้าแผนก 5=หัวหน้าส่วน 6=เจ้าหน้าที่/ช่าง 7=พนักงาน] · ตำแหน่งที่ไม่มีคนเลย → กล่อง "ว่าง" (HR สั่ง 24/11/2569)
+// ถ้า HR เปลี่ยนโครงสร้าง/อัตราในไฟล์ ต้องแก้รายการนี้ตาม
+const HRC_ORG_SLOTS = [["hr","ผู้จัดการฝ่ายทรัพยากรบุคคลและธุรการ",2],["hr","หัวหน้าแผนกบุคคล",4],["hr","เจ้าหน้าที่สรรหา",6],["hr","เจ้าหน้าที่จัดทำ Time Attendance & General",6],["hr","เจ้าหน้าที่อบรม",6],["hr","เจ้าหน้าที่จัดส่งเอกสาร",6],["hr","พนักงานขับรถผู้บริหาร",7],["hr","แม่บ้าน",7],["hr","พ่อบ้าน",7],["hr","เจ้าหน้าที่ จป.วิชาชีพ",6],["hr","ผู้ช่วยเจ้าหน้าที่ จป.วิชาชีพ",7],["sales","หัวหน้าแผนกขาย",4],["sales","เจ้าหน้าที่ฝ่ายขาย (Sale)",6],["sales","เจ้าหน้าที่ธุรการฝ่ายขาย",6],["sales","หัวหน้าแผนกการตลาด",4],["sales","เจ้าหน้าที่ฝ่ายการตลาด",6],["sales","เจ้าหน้าที่สารสนเทศ (IT)",6],["purch","ผู้จัดการฝ่ายจัดซื้อ",2],["purch","เจ้าหน้าที่ฝ่ายจัดซื้อ",6],["fin","ผู้จัดการฝ่ายบัญชีการเงินและต้นทุน",2],["fin","เจ้าหน้าที่บัญชีเจ้าหนี้และการเงิน",6],["fin","เจ้าหน้าที่บัญชีลูกหนี้และการเงิน",6],["fin","เจ้าหน้าที่บัญชีต้นทุน",6],["wh","ผู้จัดการฝ่ายคลังสินค้าและขนส่ง",2],["wh","หัวหน้าแผนกคลังสินค้า",4],["wh","เจ้าหน้าที่คลังสินค้า",6],["wh","เจ้าหน้าที่ธุรการคลังสินค้า",6],["wh","พนักงานคลังสินค้า",7],["wh","หัวหน้าแผนกขนส่ง",4],["wh","เจ้าหน้าที่ธุรการขนส่ง",6],["wh","พนักงานขับรถขนส่ง",7],["wh","พนักงานติดรถขนส่ง (เด็กรถ)",7],["rnd","หัวหน้าแผนกวิจัยและพัฒนาผลิตภัณฑ์",4],["rnd","เจ้าหน้าที่วิจัยและพัฒนาผลิตภัณฑ์",6],["plan","เจ้าหน้าที่ฝ่ายวางแผนการผลิต",6],["prod","ผู้จัดการฝ่ายผลิต",2],["prod","วิศวกรการผลิต",6],["prod","หัวหน้าแผนกผลิต ส่วนงานเป่า",4],["prod","เจ้าหน้าที่ธุรการผลิต (ส่วนงานเป่า)",6],["prod","พนักงานฝ่ายผลิต ส่วนงานเป่า",7],["prod","หัวหน้าส่วนงานกรอ",5],["prod","พนักงานฝ่ายผลิต ส่วนงานกรอ",7],["prod","หัวหน้าส่วนผสมเม็ด",5],["prod","พนักงานฝ่ายผลิต ส่วนงานผสมเม็ด",7],["prod","พนักงานฝ่ายผลิต ส่วนงานโรงซีล",7],["prod","หัวหน้าแผนกผลิต ส่วนงานพิมพ์",4],["prod","เจ้าหน้าที่ธุรการผลิต (ส่วนงานพิมพ์)",6],["prod","ช่างพิมพ์",6],["prod","ผู้ช่วยช่างพิมพ์",7],["prod","ช่างสลิท",6],["qa","เจ้าหน้าที่ควบคุมเอกสาร (DCC)",6],["qa","หัวหน้าควบคุมคุณภาพ",4],["qa","เจ้าหน้าที่ตรวจสอบคุณภาพ",6],["eng","ผู้จัดการฝ่ายซ่อมบำรุง",2],["eng","หัวหน้าแผนกซ่อมบำรุง",4],["eng","ช่างซ่อมบำรุง",6]];
+
+// ผังองค์กรแบบต้นไม้ (ตำแหน่งสูงบนสุด + เส้นเชื่อม · ไม่ระบุชื่อ)
+function HRCOrgStructure({ employees }) {
+  const LRANK = { "ผู้บริหารระดับสูง": 0, "ผู้บริหาร": 1, "ผู้จัดการ": 1, "ผู้ช่วยผู้จัดการ": 2, "หัวหน้างาน": 3, "วิศวกร": 4, "วิชาชีพ": 4, "เจ้าหน้าที่": 5, "ช่างฝีมือ": 6, "พนักงาน": 7, "ปฏิบัติการ": 7 };
+  const rankOf = (lv) => LRANK[lv] != null ? LRANK[lv] : (/ผู้จัดการ|ผจก|กรรมการ|ประธาน/.test(lv || "") ? 1 : /หัวหน้า/.test(lv || "") ? 3 : /เจ้าหน้าที่/.test(lv || "") ? 5 : 8);
+  // ระดับจากชื่อตำแหน่งก่อน (ข้อมูลระดับใน Bplus บางคนไม่ตรง เช่น พนักงานเป่า 2 คนติดระดับหัวหน้างาน) แล้วค่อยใช้ระดับ
+  const rankPos = (pos, lv) => /^ผู้จัดการ/.test(pos || "") ? 1 : /^ผู้ช่วยผู้จัดการ/.test(pos || "") ? 2 : /^หัวหน้า/.test(pos || "") ? 3 : /^พนักงาน|^แม่บ้าน|^พ่อบ้าน/.test(pos || "") ? 7 : /^ช่าง|^ผู้ช่วยช่าง/.test(pos || "") ? 6 : rankOf(lv);
+  const col = (r) => r <= 0 ? "#1e3a8a" : r <= 1 ? "#15803d" : r <= 2 ? "#0d9488" : r <= 3 ? "#0891b2" : r <= 5 ? "#2563eb" : "#64748b";
+  const LINE = "var(--border)";
+  // หาตำแหน่งสูงสุด (root)
+  let rootEmp = null; employees.forEach((e) => { if (!rootEmp || rankOf(e.level) < rankOf(rootEmp.level)) rootEmp = e; });
+  const rootPos = rootEmp ? rootEmp.position : "องค์กร"; const rootDept = rootEmp ? rootEmp.dept : null;
+  const byDept = {}; employees.forEach((e) => { (byDept[e.dept] = byDept[e.dept] || []).push(e); });
+  // ===== ฝ่ายบริหาร (แกนบนสุด) =====
+  const mgmt = byDept["mgmt"] || [];
+  const mPos = (re) => { const e = mgmt.find((x) => re.test(x.position || "")); return e ? e.position : null; };
+  const president = mPos(/^ประธาน/) || "ประธานกรรมการบริษัท"; // ^ กันไปจับ "ที่ปรึกษาประธานบริษัท"
+  const mdPos = (mgmt.find((x) => /กรรมการผู้จัดการ/.test(x.position || "") && !/ผู้ช่วย/.test(x.position || "")) || {}).position;
+  const asstMd = mPos(/ผู้ช่วย.*กรรมการ/);
+  const advisor = mPos(/ที่ปรึกษา/);
+  const secretary = mPos(/เลขา/);
+  // ===== หน่วยงานอื่น (ใต้ผู้ช่วยกรรมการ) =====
+  // ลำดับฝ่ายคงที่ (24/11/2569) · หน่วยงานที่ไม่อยู่ในลิสต์ต่อท้าย
+  const DORDER = ["prod", "plan", "wh", "eng", "qa", "rnd", "sales", "purch", "fin", "hr"];
+  const dIdx = (id) => { const i = DORDER.indexOf(id); return i < 0 ? 99 : i; };
+  const depts = Object.keys(byDept).filter((id) => id !== "mgmt").map((id) => {
+    const list = byDept[id]; const posMap = {};
+    list.forEach((e) => { const p = e.position || "-"; (posMap[p] = posMap[p] || { position: p, level: e.level, rank: rankPos(p, e.level), n: 0 }).n++; });
+    // ตำแหน่งในโครงสร้างที่ยังไม่มีคน → กล่องว่าง
+    HRC_ORG_SLOTS.filter(([d, t]) => d === id && !posMap[t]).forEach(([, t, lv]) => {
+      posMap[t] = { position: t, rank: lv <= 2 ? 1 : lv === 3 ? 2 : lv <= 5 ? 3 : lv === 7 ? 7 : rankPos(t, /^วิศวกร/.test(t) ? "วิศวกร" : "เจ้าหน้าที่"), n: 0, vacant: true };
+    });
+    const positions = Object.values(posMap).sort((a, b) => a.rank - b.rank || b.n - a.n);
+    return { id, name: HRC.deptName(id), head: list.length, positions, minRank: positions.length ? Math.min(...positions.map((p) => p.rank)) : 9 };
+  }).filter((d) => d.positions.length).sort((a, b) => dIdx(a.id) - dIdx(b.id));
+  // แถวระดับ: ตำแหน่งระดับเดียวกันอยู่แถวเดียวกันทุกฝ่าย (ตามที่ HR กำหนดผังหลัก 06/11/2569)
+  const TIERS = [[1, "ผู้จัดการ"], [2, "ผู้ช่วยผู้จัดการ"], [3, "หัวหน้างาน"], [4, "วิศวกร / วิชาชีพ"], [5, "เจ้าหน้าที่"], [6, "ช่างฝีมือ"], [7, "ปฏิบัติการ"], [8, "อื่นๆ"]]
+    .filter(([t]) => depts.some((d) => d.positions.some((p) => Math.min(8, Math.max(1, p.rank)) === t)));
+  const tierOf = (p) => Math.min(8, Math.max(1, p.rank));
+  const CW = 168, LW = 96;
+  const Box = ({ label, sub, count, r, w, vacant }) => vacant ? (
+    <div style={{ width: w || 168, border: "1.5px dashed #94a3b8", borderRadius: 9, overflow: "hidden", background: "var(--surface)", flex: "0 0 auto" }}>
+      <div style={{ background: "#e2e8f0", color: "#475569", padding: "7px 10px", fontSize: 12, fontWeight: 700, lineHeight: 1.3, minHeight: 34, display: "flex", alignItems: "center" }}>{label}</div>
+      <div className="between" style={{ padding: "5px 10px", fontSize: 11.5 }}><span className="muted">จำนวน</span><span style={{ fontWeight: 700, color: "#b45309" }}>ว่าง</span></div>
+    </div>
+  ) : (
+    <div style={{ width: w || 168, border: "1px solid var(--border)", borderRadius: 9, overflow: "hidden", background: "var(--surface)", boxShadow: "var(--shadow-sm)", flex: "0 0 auto" }}>
+      <div style={{ background: col(r), color: "#fff", padding: "7px 10px", fontSize: 12, fontWeight: 700, lineHeight: 1.3, minHeight: 34, display: "flex", alignItems: "center" }}>{label}</div>
+      <div className="between" style={{ padding: "5px 10px", fontSize: 11.5 }}><span className="muted">{sub || "จำนวน"}</span><span className="num" style={{ fontWeight: 700 }}>{count != null ? count : 1}{sub ? "" : " คน"}</span></div>
+    </div>
+  );
+  const vline = (h) => <div style={{ width: 2, height: h, background: LINE, margin: "0 auto" }} />;
+  const stub = (h) => <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>{vline(h)}</div>;
+  return (
+    <div style={{ overflowX: "auto", paddingBottom: 10 }}>
+      <div style={{ minWidth: "min-content", display: "flex", flexDirection: "column", alignItems: "center", padding: "4px 10px" }}>
+        {/* ประธาน */}
+        <Box label={president} r={0} sub="ประธาน" count={1} w={210} />
+        {vline(12)}
+        {/* เส้น bus ใต้ประธาน — แตกเป็น ที่ปรึกษา / สายหลัก / เลขานุการ */}
+        <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "stretch" }}>
+          <div style={{ height: 2, background: LINE, margin: "0 80px" }} />
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "center", gap: 28 }}>
+            {/* ซ้าย: ที่ปรึกษา — เชื่อมกับประธาน แต่อยู่ต่ำกว่าผู้ช่วยกรรมการ */}
+            {advisor && (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                {vline(140)}
+                <Box label={advisor} r={4} sub="ที่ปรึกษา" count={1} />
+              </div>
+            )}
+            {/* กลาง: สายหลัก ประธาน → กรรมการผู้จัดการ → ผู้ช่วยกรรมการ → หน่วยงาน */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              {vline(14)}
+              {mdPos && <Box label={mdPos} r={1} sub="กรรมการผู้จัดการ" count={1} w={200} />}
+              {vline(12)}
+              <Box label={asstMd || mdPos} r={2} sub="ผู้ช่วยกรรมการ" count={1} w={200} />
+              {vline(12)}
+              <div style={{ height: 2, background: LINE, alignSelf: "stretch", margin: "0 90px" }} />
+              <div style={{ display: "grid", gridTemplateColumns: LW + "px repeat(" + depts.length + ", " + CW + "px)", columnGap: 14, rowGap: 0, position: "relative" }}>
+                {/* หัวคอลัมน์: ชื่อฝ่าย */}
+                <div />
+                {depts.map((d) => (
+                  <div key={d.id} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    {vline(14)}
+                    <Box label={d.name} sub="พนักงาน" count={d.head} r={d.minRank} w={CW} />
+                  </div>
+                ))}
+                {/* แถวระดับ */}
+                {TIERS.map(([t, tl], ti) => (
+                  <React.Fragment key={t}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", padding: "10px 6px 0 0", borderTop: "1px dashed var(--border)", marginTop: 0 }}>
+                      <span className="muted" style={{ fontSize: 11, fontWeight: 600, textAlign: "right" }}>{tl}</span>
+                    </div>
+                    {depts.map((d) => {
+                      const ps = d.positions.filter((p) => tierOf(p) === t);
+                      const later = d.positions.some((p) => tierOf(p) > t);
+                      return (
+                        <div key={d.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", borderTop: "1px dashed var(--border)", position: "relative" }}>
+                          {/* เส้นแนวตั้งของฝ่ายลากผ่านทุกแถว */}
+                          {(later || ps.length > 0) && <div style={{ position: "absolute", top: 0, bottom: later ? 0 : undefined, height: later ? undefined : 12, left: "50%", width: 2, marginLeft: -1, background: LINE, zIndex: 0 }} />}
+                          <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 0", position: "relative", zIndex: 1 }}>
+                            {ps.map((p, i) => <Box key={i} label={p.position} count={p.n} r={tierOf(p)} w={CW} vacant={p.vacant} />)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+            {/* ขวา: เลขานุการ — เชื่อมกับประธาน แต่อยู่ต่ำกว่าผู้ช่วยกรรมการ */}
+            {secretary && (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                {vline(140)}
+                <Box label={secretary} r={4} sub="เลขานุการ" count={1} />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ================= Organization Chart (STEP 14) ================= */
 function HRCOrgChart({ nav }) {
   const emps = (HRC.employees || []).filter((e) => HRC.isActive(e));
@@ -536,8 +666,16 @@ function HRCOrgChart({ nav }) {
   const roots = emps.filter((e) => !supOf(e) || !byId[supOf(e)]);
   const childrenOf = (id) => emps.filter((e) => supOf(e) === id);
   const [open, setOpen] = useM1({});
+  const [tab, setTab] = useM1("struct");
+  // คนที่ "ไม่ต้องประเมิน" ไม่อยู่ในผัง ยกเว้นฝ่ายบริหาร — ใช้เกณฑ์เดียวกับระบบประเมิน (window.ORG_EMPLOYEES)
+  const [excl, setExcl] = useM1(null);
+  useME1(() => {
+    window.sb.from("perf_exclusions").select("employee_id")
+      .then(({ data }) => setExcl(new Set((data || []).map((x) => String(x.employee_id)))));
+  }, []);
+  const orgEmps = excl ? emps.filter((e) => !excl.has(String(e.id)) || e.dept === "mgmt") : null;
 
-  const Node = ({ e, depth }) => {
+  const Node =({ e, depth }) => {
     const kids = childrenOf(e.id);
     const isOpen = open[e.id] !== false;
     return (
@@ -570,12 +708,18 @@ function HRCOrgChart({ nav }) {
     <div className="grid">
       <Crumb items={[{ label: "HR Core" }, { label: "ผังองค์กร" }]} />
       <div className="page-head">
-        <div><h1>ผังองค์กร</h1><p>ตามสายบังคับบัญชาจริง · กดที่ชื่อเพื่อดูโปรไฟล์</p></div>
+        <div><h1>ผังองค์กร</h1><p>{tab === "struct" ? "ตามตำแหน่งงาน · แบบเดียวกับหน้าระบบประเมิน · ตัวเลข = จำนวนคนต่อตำแหน่ง (เลื่อนแนวนอนเพื่อดูทุกหน่วยงาน)" : "ตามสายบังคับบัญชาจริง · กดที่ชื่อเพื่อดูโปรไฟล์"}</p></div>
       </div>
+      <Card><div style={{ padding: "0 8px" }}><Tabs tabs={[{ id: "struct", label: "โครงสร้างองค์กร (ตามตำแหน่ง)" }, { id: "tree", label: "รายชื่อตามสายบังคับบัญชา" }]} active={tab} onChange={setTab} /></div></Card>
+      {tab === "struct" ? (
+        <Card><div className="card-pad">
+          {orgEmps ? <HRCOrgStructure employees={orgEmps} /> : <div className="muted" style={{ padding: 20 }}>กำลังโหลด…</div>}
+        </div></Card>
+      ) :
       <Card><div className="card-pad" style={{ overflowX: "auto" }}>
         {roots.length === 0 ? <EmptyState icon="users" title="ยังไม่มีข้อมูลสายบังคับบัญชา" sub="กำหนดผู้บังคับบัญชาให้พนักงานก่อน" />
           : <div style={{ minWidth: 420 }}>{roots.map((r) => <Node key={r.id} e={r} depth={0} />)}</div>}
-      </div></Card>
+      </div></Card>}
     </div>
   );
 }
