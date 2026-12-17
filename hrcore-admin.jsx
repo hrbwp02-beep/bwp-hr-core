@@ -119,6 +119,59 @@ function HRCUserDelete({ user, onDone }) {
   );
 }
 
+/* ตั้งรหัสผ่านใหม่ / สร้างบัญชีล็อกอิน (17/12/2569 HR สั่ง) — เฉพาะ admin
+   เรียก Edge Function admin-users (ใช้ service role ฝั่งเซิร์ฟเวอร์ · ตรวจว่าผู้เรียกเป็น admin ใน app_users อีกชั้น)
+   ระบบไม่เก็บ/ไม่แสดงรหัสผ่านเดิม — ทำได้แค่ตั้งใหม่ แล้วแจ้งผู้ใช้ให้เปลี่ยนเองที่เมนู "เปลี่ยนรหัสผ่าน" */
+function HRCUserPassword({ user }) {
+  // ฝั่งเซิร์ฟเวอร์ยอมเฉพาะ app_users.role = admin → ซ่อนส่วนนี้จากบทบาทอื่น
+  const isAdmin = String((HRC.user || {}).role || "").toLowerCase() === "admin";
+  const hasLogin = !!user.auth_uid;
+  const [pwd, setPwd] = useA1("");
+  const [show, setShow] = useA1(false);
+  const [busy, setBusy] = useA1(false);
+  const [msg, setMsg] = useA1(null); // { ok, text }
+  if (!isAdmin) return null;
+  // สุ่มรหัส 10 ตัว ตัดตัวที่สับสนง่าย (0/O, 1/l/I)
+  const gen = () => {
+    const cs = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const a = new Uint32Array(10); crypto.getRandomValues(a);
+    setPwd(Array.from(a, (n) => cs[n % cs.length]).join("")); setShow(true); setMsg(null);
+  };
+  const run = async () => {
+    if (pwd.length < 8) { setMsg({ ok: false, text: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" }); return; }
+    if (!window.confirm((hasLogin ? "ตั้งรหัสผ่านใหม่ให้ " : "สร้างบัญชีล็อกอินให้ ") + user.email + " ?\nรหัสเดิมจะใช้ไม่ได้ทันที")) return;
+    setBusy(true); setMsg(null);
+    const { data, error } = await window.sb.functions.invoke("admin-users", {
+      body: { action: hasLogin ? "reset_password" : "provision", app_user_id: user.id, password: pwd },
+    });
+    setBusy(false);
+    if (error || !data || !data.ok) { setMsg({ ok: false, text: (data && data.error) || (error && error.message) || "ดำเนินการไม่สำเร็จ" }); return; }
+    // บันทึกว่าใครตั้งรหัสให้ใคร (ไม่เก็บตัวรหัสผ่าน)
+    await HRC.audit(hasLogin ? "ตั้งรหัสผ่านใหม่ให้ผู้ใช้" : "สร้างบัญชีล็อกอินให้ผู้ใช้", "UPDATE", "app_users", user.id, null, { email: user.email });
+    if (!hasLogin) await HRC.load();
+    setMsg({ ok: true, text: (hasLogin ? "ตั้งรหัสผ่านใหม่แล้ว" : "สร้างบัญชีล็อกอินแล้ว") + " — จดรหัสด้านบนส่งให้ผู้ใช้ แล้วแนะนำให้เปลี่ยนเองที่เมนู \"เปลี่ยนรหัสผ่าน\"" });
+  };
+  return (
+    <div style={{ paddingTop: 14, borderTop: "1px solid var(--border-2)" }}>
+      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>{hasLogin ? "ตั้งรหัสผ่านใหม่" : "สร้างบัญชีล็อกอิน"}</div>
+      <div className="muted" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 9 }}>
+        {hasLogin ? "ใช้เมื่อผู้ใช้ลืมรหัสผ่าน · ระบบดูรหัสเดิมไม่ได้ ทำได้แค่ตั้งใหม่" : "บัญชีนี้ยังล็อกอินไม่ได้ · ตั้งรหัสผ่านเพื่อเปิดให้ล็อกอิน"}
+        {/@staff\.bwp\.co\.th$/i.test(user.email || "") ? " · บัญชีผู้ประเมินรายบุคคล: ล็อกอินด้วยรหัสพนักงาน + รหัสผ่านนี้" : ""}
+      </div>
+      <div className="row" style={{ gap: 7 }}>
+        <input className="input mono" type={show ? "text" : "password"} value={pwd} placeholder="อย่างน้อย 8 ตัวอักษร" autoComplete="new-password"
+          onChange={(e) => { setPwd(e.target.value); setMsg(null); }} style={{ flex: 1 }} />
+        <button className="btn btn-ghost btn-sm" type="button" onClick={() => setShow(!show)}>{show ? "ซ่อน" : "แสดง"}</button>
+        <button className="btn btn-ghost btn-sm" type="button" onClick={gen}>สุ่มให้</button>
+      </div>
+      <button className="btn btn-soft" style={{ marginTop: 9 }} onClick={run} disabled={busy || !pwd}>
+        <Icon name="lock" size={14} />{busy ? "กำลังบันทึก…" : hasLogin ? "ตั้งรหัสผ่านใหม่" : "สร้างบัญชีล็อกอิน"}</button>
+      {msg && <div style={{ marginTop: 9, padding: "9px 12px", borderRadius: 9, fontSize: 12.5, lineHeight: 1.6,
+        background: msg.ok ? "var(--green-soft, #e7f6ec)" : "var(--red-soft, #fde8ec)", color: msg.ok ? "#15803d" : "#be123c" }}>{msg.text}</div>}
+    </div>
+  );
+}
+
 function HRCUserForm({ user, onClose }) {
   const [roleCode, setRoleCode] = useA1(user.role_code || "EMPLOYEE");
   const [empId, setEmpId] = useA1(user.employee_id || "");
@@ -201,6 +254,7 @@ function HRCUserForm({ user, onClose }) {
           <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} style={{ width: 16, height: 16, accentColor: "var(--accent)" }} />
           เปิดใช้งานบัญชี
         </label>
+        <HRCUserPassword user={user} />
         <HRCUserDelete user={user} onDone={onClose} />
       </div>
     </HRCDrawer>
