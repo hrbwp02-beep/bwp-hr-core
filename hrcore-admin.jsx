@@ -130,6 +130,13 @@ function HRCUserPassword({ user }) {
   const [show, setShow] = useA1(false);
   const [busy, setBusy] = useA1(false);
   const [msg, setMsg] = useA1(null); // { ok, text }
+  const [cur, setCur] = useA1(null);  // รหัสที่ admin ตั้งไว้ล่าสุด { status, password, set_by, set_at }
+  // ดูรหัสที่ admin ตั้งให้ (17/12/2569 HR สั่ง) — ดูได้จนกว่าผู้ใช้จะเปลี่ยนรหัสเอง · ทุกครั้งที่ดูถูกบันทึกใน hr_audit_log
+  const view = async () => {
+    const { data, error } = await window.sb.rpc("admin_temp_pw_get", { p_app_user_id: String(user.id) });
+    if (error) { setCur({ status: "error", text: error.message }); return; }
+    setCur(data);
+  };
   if (!isAdmin) return null;
   // สุ่มรหัส 10 ตัว ตัดตัวที่สับสนง่าย (0/O, 1/l/I)
   const gen = () => {
@@ -149,15 +156,36 @@ function HRCUserPassword({ user }) {
     // บันทึกว่าใครตั้งรหัสให้ใคร (ไม่เก็บตัวรหัสผ่าน)
     await HRC.audit(hasLogin ? "ตั้งรหัสผ่านใหม่ให้ผู้ใช้" : "สร้างบัญชีล็อกอินให้ผู้ใช้", "UPDATE", "app_users", user.id, null, { email: user.email });
     if (!hasLogin) await HRC.load();
+    setCur(null);
     setMsg({ ok: true, text: (hasLogin ? "ตั้งรหัสผ่านใหม่แล้ว" : "สร้างบัญชีล็อกอินแล้ว") + " — จดรหัสด้านบนส่งให้ผู้ใช้ แล้วแนะนำให้เปลี่ยนเองที่เมนู \"เปลี่ยนรหัสผ่าน\"" });
   };
   return (
     <div style={{ paddingTop: 14, borderTop: "1px solid var(--border-2)" }}>
       <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>{hasLogin ? "ตั้งรหัสผ่านใหม่" : "สร้างบัญชีล็อกอิน"}</div>
       <div className="muted" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 9 }}>
-        {hasLogin ? "ใช้เมื่อผู้ใช้ลืมรหัสผ่าน · ระบบดูรหัสเดิมไม่ได้ ทำได้แค่ตั้งใหม่" : "บัญชีนี้ยังล็อกอินไม่ได้ · ตั้งรหัสผ่านเพื่อเปิดให้ล็อกอิน"}
+        {hasLogin ? "ใช้เมื่อผู้ใช้ลืมรหัสผ่าน · รหัสที่แอดมินตั้งจะดูย้อนหลังได้จนกว่าผู้ใช้จะเปลี่ยนเอง" : "บัญชีนี้ยังล็อกอินไม่ได้ · ตั้งรหัสผ่านเพื่อเปิดให้ล็อกอิน"}
         {/@staff\.bwp\.co\.th$/i.test(user.email || "") ? " · บัญชีผู้ประเมินรายบุคคล: ล็อกอินด้วยรหัสพนักงาน + รหัสผ่านนี้" : ""}
       </div>
+      {hasLogin && (
+        <div style={{ marginBottom: 10, padding: "9px 12px", borderRadius: 9, background: "var(--surface-2, #f4f6fb)", fontSize: 12.5, lineHeight: 1.7 }}>
+          <div className="between">
+            <span>รหัสผ่านปัจจุบัน (ที่แอดมินตั้งให้)</span>
+            {!cur || cur.status === "error"
+              ? <button className="btn btn-ghost btn-sm" type="button" onClick={view}><Icon name="eye" size={13} />ดูรหัส</button>
+              : <button className="btn btn-ghost btn-sm" type="button" onClick={() => setCur(null)}>ซ่อน</button>}
+          </div>
+          {cur && cur.status === "ok" && (<>
+            <div className="row" style={{ gap: 8, marginTop: 4 }}>
+              <b className="mono" style={{ fontSize: 15, letterSpacing: ".5px" }}>{cur.password}</b>
+              <button className="btn btn-ghost btn-sm" type="button" onClick={() => { try { navigator.clipboard.writeText(cur.password); toast("คัดลอกรหัสแล้ว", "check"); } catch (e) {} }}>คัดลอก</button>
+            </div>
+            <div className="muted" style={{ fontSize: 11.5 }}>ตั้งโดย {cur.set_by || "—"} · {cur.set_at ? new Date(cur.set_at).toLocaleString("th-TH") : ""}</div>
+          </>)}
+          {cur && cur.status === "none" && <div className="muted">ไม่มีรหัสที่แอดมินตั้งไว้ — ผู้ใช้ตั้งรหัสเอง หรือตั้งก่อนมีระบบนี้ (ระบบดูรหัสที่ผู้ใช้ตั้งเองไม่ได้) · ถ้าผู้ใช้ลืม ให้ตั้งใหม่ด้านล่าง</div>}
+          {cur && cur.status === "changed" && <div className="muted">ผู้ใช้เปลี่ยนเป็นรหัสของตัวเองแล้ว — ดูไม่ได้ (ถ้าผู้ใช้ลืม ให้ตั้งใหม่ด้านล่าง)</div>}
+          {cur && cur.status === "error" && <div style={{ color: "#be123c" }}>{cur.text}</div>}
+        </div>
+      )}
       <div className="row" style={{ gap: 7 }}>
         <input className="input mono" type={show ? "text" : "password"} value={pwd} placeholder="อย่างน้อย 8 ตัวอักษร" autoComplete="new-password"
           onChange={(e) => { setPwd(e.target.value); setMsg(null); }} style={{ flex: 1 }} />
