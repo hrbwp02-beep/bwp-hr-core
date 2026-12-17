@@ -122,7 +122,7 @@ function HRCUserDelete({ user, onDone }) {
 /* ตั้งรหัสผ่านใหม่ / สร้างบัญชีล็อกอิน (17/12/2569 HR สั่ง) — เฉพาะ admin
    เรียก Edge Function admin-users (ใช้ service role ฝั่งเซิร์ฟเวอร์ · ตรวจว่าผู้เรียกเป็น admin ใน app_users อีกชั้น)
    ระบบไม่เก็บ/ไม่แสดงรหัสผ่านเดิม — ทำได้แค่ตั้งใหม่ แล้วแจ้งผู้ใช้ให้เปลี่ยนเองที่เมนู "เปลี่ยนรหัสผ่าน" */
-function HRCUserPassword({ user }) {
+function HRCUserPassword({ user, onPending }) {
   // ฝั่งเซิร์ฟเวอร์ยอมเฉพาะ app_users.role = admin → ซ่อนส่วนนี้จากบทบาทอื่น
   const isAdmin = String((HRC.user || {}).role || "").toLowerCase() === "admin";
   const hasLogin = !!user.auth_uid;
@@ -131,6 +131,9 @@ function HRCUserPassword({ user }) {
   const [busy, setBusy] = useA1(false);
   const [msg, setMsg] = useA1(null); // { ok, text }
   const [cur, setCur] = useA1(null);  // รหัสที่ admin ตั้งไว้ล่าสุด { status, password, set_by, set_at }
+  const [sent, setSent] = useA1(false); // กดตั้งรหัสสำเร็จแล้วสำหรับรหัสในช่องนี้
+  // แจ้งฟอร์มแม่ว่ามีรหัสพิมพ์ค้างแต่ยังไม่กด "ตั้งรหัสผ่านใหม่" — กันกด "บันทึก" ด้านล่างแล้วเข้าใจว่าตั้งรหัสแล้ว
+  useAE1(() => { if (onPending) onPending(!!pwd && !sent); }, [pwd, sent]);
   // ดูรหัสที่ admin ตั้งให้ (17/12/2569 HR สั่ง) — ดูได้จนกว่าผู้ใช้จะเปลี่ยนรหัสเอง · ทุกครั้งที่ดูถูกบันทึกใน hr_audit_log
   const view = async () => {
     const { data, error } = await window.sb.rpc("admin_temp_pw_get", { p_app_user_id: String(user.id) });
@@ -142,7 +145,7 @@ function HRCUserPassword({ user }) {
   const gen = () => {
     const cs = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
     const a = new Uint32Array(10); crypto.getRandomValues(a);
-    setPwd(Array.from(a, (n) => cs[n % cs.length]).join("")); setShow(true); setMsg(null);
+    setPwd(Array.from(a, (n) => cs[n % cs.length]).join("")); setShow(true); setMsg(null); setSent(false);
   };
   const run = async () => {
     if (pwd.length < 8) { setMsg({ ok: false, text: "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" }); return; }
@@ -156,7 +159,7 @@ function HRCUserPassword({ user }) {
     // บันทึกว่าใครตั้งรหัสให้ใคร (ไม่เก็บตัวรหัสผ่าน)
     await HRC.audit(hasLogin ? "ตั้งรหัสผ่านใหม่ให้ผู้ใช้" : "สร้างบัญชีล็อกอินให้ผู้ใช้", "UPDATE", "app_users", user.id, null, { email: user.email });
     if (!hasLogin) await HRC.load();
-    setCur(null);
+    setCur(null); setSent(true);
     setMsg({ ok: true, text: (hasLogin ? "ตั้งรหัสผ่านใหม่แล้ว" : "สร้างบัญชีล็อกอินแล้ว") + " — จดรหัสด้านบนส่งให้ผู้ใช้ แล้วแนะนำให้เปลี่ยนเองที่เมนู \"เปลี่ยนรหัสผ่าน\"" });
   };
   return (
@@ -188,7 +191,7 @@ function HRCUserPassword({ user }) {
       )}
       <div className="row" style={{ gap: 7 }}>
         <input className="input mono" type={show ? "text" : "password"} value={pwd} placeholder="อย่างน้อย 8 ตัวอักษร" autoComplete="new-password"
-          onChange={(e) => { setPwd(e.target.value); setMsg(null); }} style={{ flex: 1 }} />
+          onChange={(e) => { setPwd(e.target.value); setMsg(null); setSent(false); }} style={{ flex: 1 }} />
         <button className="btn btn-ghost btn-sm" type="button" onClick={() => setShow(!show)}>{show ? "ซ่อน" : "แสดง"}</button>
         <button className="btn btn-ghost btn-sm" type="button" onClick={gen}>สุ่มให้</button>
       </div>
@@ -208,6 +211,7 @@ function HRCUserForm({ user, onClose }) {
   const [roles, setRoles] = useA1([]);
   const [busy, setBusy] = useA1(false);
   const [err, setErr] = useA1("");
+  const [pwdPending, setPwdPending] = useA1(false);
 
   useAE1(() => { (async () => {
     const { data } = await window.sb.from("roles").select("*").order("rank");
@@ -215,6 +219,7 @@ function HRCUserForm({ user, onClose }) {
   })(); }, []);
 
   const save = async () => {
+    if (pwdPending) { setErr("มีรหัสผ่านที่พิมพ์ไว้แต่ยังไม่ได้ตั้ง — กดปุ่ม \"ตั้งรหัสผ่านใหม่\" ในส่วนตั้งรหัสผ่านก่อน (ปุ่ม บันทึก ใช้บันทึกสิทธิ์เท่านั้น)"); toast("ยังไม่ได้ตั้งรหัสผ่าน — กดปุ่ม ตั้งรหัสผ่านใหม่ ก่อน", "x"); return; }
     setErr(""); setBusy(true);
     // ⚠️ ต้องเขียน role คู่กับ role_code เสมอ
     // เพราะฟังก์ชันสิทธิ์ในฐานข้อมูล (app_role, in_my_scope, is_hr_admin, can_see_employee)
@@ -282,7 +287,7 @@ function HRCUserForm({ user, onClose }) {
           <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} style={{ width: 16, height: 16, accentColor: "var(--accent)" }} />
           เปิดใช้งานบัญชี
         </label>
-        <HRCUserPassword user={user} />
+        <HRCUserPassword user={user} onPending={setPwdPending} />
         <HRCUserDelete user={user} onDone={onClose} />
       </div>
     </HRCDrawer>
